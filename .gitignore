@@ -32,6 +32,20 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# GCP / credentials / keys
+*.pem
+*.key
+*.p12
+*.pfx
+*service-account*.json
+*credentials*.json
+
+# OS / IDE
+Thumbs.db
+.vscode/
+.idea/
 
 # vercel
 .vercel
