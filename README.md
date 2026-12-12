@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # 🎅 La Correspondencia de Santa (`posta-santa`)
 
 ![Version](https://img.shields.io/badge/version-0.1.0-B2242C)
@@ -181,5 +180,3 @@ Para más detalles sobre arquitectura y decisiones de diseño, consulta [SPEC.md
 Este proyecto se publica bajo la licencia **MIT** — consulta el archivo `LICENSE` para más detalles.
 
 =======
-# posta-santa
->>>>>>> 417891febf198f97c374cc341e3e6673f55f643c
