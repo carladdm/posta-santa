@@ -8,6 +8,8 @@
 
 Aplicación web festiva en español (*Oficina Postal del Polo Norte*) donde cualquier persona puede escribir una carta navideña a Santa Claus y recibir al instante una postal de respuesta personalizada y sellada, además de explorar las cartas enviadas recientemente en el buzón compartido.
 
+🔗 **Demo en vivo:** [La Correspondencia de Santa](https://posta-santa-76772794397.us-central1.run.app/)
+
 > **Estado del proyecto (`v0.1.0`):** Primera versión funcional lista para ejecución en contenedor y despliegue en **Google Cloud Platform (Cloud Run)**. El proyecto continuará evolucionando para incorporar respuestas generadas por IA y persistencia en base de datos.
 
 ---
