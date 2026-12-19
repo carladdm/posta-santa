@@ -1,6 +1,6 @@
 # 🎅 La Correspondencia de Santa (`posta-santa`)
 
-![Version](https://img.shields.io/badge/version-0.1.0-B2242C)
+![Version](https://img.shields.io/badge/version-1.2.0-B2242C)
 ![Next.js](https://img.shields.io/badge/Next.js-16.5.1-000000?logo=next.js)
 ![React](https://img.shields.io/badge/React-19.3.1-149ECA?logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript)
@@ -8,9 +8,10 @@
 
 Aplicación web festiva en español (*Oficina Postal del Polo Norte*) donde cualquier persona puede escribir una carta navideña a Santa Claus y recibir al instante una postal de respuesta personalizada y sellada, además de explorar las cartas enviadas recientemente en el buzón compartido.
 
-> **Estado del proyecto:** Aplicación lista para ejecución en contenedor y despliegue en **Google Cloud Run**, con respuestas generadas por **Gemini (`@google/genai`)** y persistencia en **Cloud Firestore (`@google-cloud/firestore`)** mediante Application Default Credentials (ADC).
+> **Estado del proyecto:** Aplicación lista para ejecución en contenedor y despliegue en **Google Cloud Run**, con respuestas generadas por **Gemini (`gemini-3.8-flash`) vía Vertex AI (`@google/genai`)** y persistencia en **Cloud Firestore (`@google-cloud/firestore`)** mediante Application Default Credentials (ADC).
 >
 > - **URL en producción:** https://posta-santa-76772794397.us-central1.run.app
+> - **Disponibilidad de la demo:** Activa hasta el **21/12/26** por disponibilidad de créditos en Google Cloud Platform.
 > - **Servicio de datos:** Cloud Firestore (modo Native, colección `cartas`)
 
 ---
@@ -18,7 +19,7 @@ Aplicación web festiva en español (*Oficina Postal del Polo Norte*) donde cual
 ## ✨ Características principales
 
 - **Formulario de carta (`Escribe tu carta`):** Validación en cliente y servidor para nombre, ciudad y mensaje (hasta 500 caracteres), con contador en tiempo real y sugerencias rápidas.
-- **Respuestas con IA (`POST /api/carta`):** Genera postales personalizadas con **Gemini** (`@google/genai`) y guarda cada carta en **Cloud Firestore** (si falla la escritura en Firestore, registra el error en logs y entrega igualmente la postal al usuario).
+- **Respuestas con IA (`POST /api/carta`):** Genera postales personalizadas con **Gemini (`gemini-3.8-flash`)** vía Vertex AI (`@google/genai`) y guarda cada carta en **Cloud Firestore** (si falla la escritura en Firestore, registra el error en logs y entrega igualmente la postal al usuario).
 - **Postal de respuesta sellada (`Postal de Santa`):** Tarjeta estilo correo aéreo con sello postal oficial, fecha formateada en español, saludo, cuerpo, firma y posdata personalizada.
 - **Buzón compartido (`Cartas recientes`):** Consulta de las últimas 20 cartas guardadas en Firestore mediante `GET /api/cartas`, ordenadas por `createdAt` descendente.
 - **Ambientación navideña:** Tipografía editorial (`Fraunces` y `Plus Jakarta Sans`), ilustraciones del Polo Norte y soporte de música navideña.
@@ -76,13 +77,13 @@ gcloud run deploy posta-santa \
 | Capa | Tecnología |
 | :--- | :--- |
 | **Framework** | Next.js `16.5.1` (App Router, `output: "standalone"`, Turbopack) |
-| **UI** | React `19.3.1`, Tailwind CSS `4.3.3` |
-| **Lenguaje** | TypeScript `^5` |
-| **IA Generativa** | Gemini (`@google/genai`) |
-| **Base de datos** | Cloud Firestore (modo Native, colección `cartas`, `@google-cloud/firestore` con ADC) |
+| **UI** | React `19.3.1`, `react-dom` `19.3.1`, Tailwind CSS `4.3.3` (`@tailwindcss/turbopack` `4.3.3`) |
+| **Lenguaje y tipos** | TypeScript `^5`, `@types/node` `^20`, `@types/react` `^19`, `@types/react-dom` `^19` |
+| **IA Generativa** | Gemini (`gemini-3.8-flash`) vía Vertex AI (`@google/genai` `^3.12.0`) |
+| **Base de datos** | Cloud Firestore (modo Native, colección `cartas`, `@google-cloud/firestore` `^9.4.1` con ADC) |
 | **Backend / API** | Next.js Route Handlers (`src/app/api/carta/route.ts`, `src/app/api/cartas/route.ts`) |
 | **Contenedor / Cloud** | Docker multi-stage (`node:22-alpine`), Google Cloud Run |
-| **Calidad de código** | ESLint `^10` (`eslint-config-next`) |
+| **Calidad de código** | ESLint `^10` (`eslint-config-next` `16.5.1`) |
 
 ---
 
@@ -189,7 +190,7 @@ Eres Santa Claus respondiendo cartas navideñas desde el Polo Norte, pero no ere
 
 ## 🗺️ Roadmap (Próximas versiones)
 
-- [x] **Respuestas con IA:** Integración con **Gemini API** (`@google/genai`) manteniendo fallback a plantillas.
+- [x] **Respuestas con IA:** Integración con **Gemini (`gemini-3.8-flash`)** vía Vertex AI (`@google/genai` `^3.12.0`) manteniendo fallback a plantillas.
 - [x] **Persistencia externa:** Persistencia de cartas y respuestas en **Cloud Firestore** (`@google-cloud/firestore` con ADC).
 - [ ] **Pruebas automatizadas:** Añadir tests unitarios y end-to-end para el flujo de envío y la API.
 
@@ -197,7 +198,7 @@ Eres Santa Claus respondiendo cartas navideñas desde el Polo Norte, pero no ere
 
 ## 🧩 Contexto y créditos
 
-- **Versión:** `0.1.0` (primera versión pública; el proyecto seguirá evolucionando).
+- **Versión:** `1.2.0` (tercera revisión de la primera versión pública estable; el proyecto seguirá evolucionando).
 - **Origen del proyecto:** Inspirado en un reto propuesto en "12 días Gemini", con decisiones de diseño, arquitectura, experiencia visual e implementación desarrolladas de forma independiente.
 - **Entorno de desarrollo:** Construido con **Google Antigravity** y Next.js App Router.
 - **Especificación técnica:** Documentada en [SPEC.md](./SPEC.md).
