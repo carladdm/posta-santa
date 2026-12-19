@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es"
       className={`${fraunces.variable} ${plusJakarta.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#E6EFFB] text-[#16233B] font-sans selection:bg-[#B2242C]/15 selection:text-[#8F1A21]">
+      <body className="min-h-full bg-[#fffaf2] text-[#1b1412] font-sans selection:bg-[#b80f1e]/15 selection:text-[#7a0c2e]">
         {children}
       </body>
     </html>

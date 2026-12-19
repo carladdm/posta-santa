@@ -18,11 +18,14 @@ export interface RespuestaSanta {
   mensajeCompleto: string;
 }
 
-export interface CartaRegistro {
+export interface CartaReciente {
   id: string;
   nombre: string;
   ciudad: string;
-  carta: string;
   respuesta: RespuestaSanta;
-  creadaEn: string;
+  createdAt: string;
+}
+
+export interface CartaRegistro extends CartaReciente {
+  carta: string;
 }

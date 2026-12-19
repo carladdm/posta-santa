@@ -1,4 +1,30 @@
+import { GoogleGenAI, Type } from "@google/genai";
 import type { CartaInput, RespuestaSanta } from "./types";
+
+const VERTEX_PROJECT = process.env.GOOGLE_CLOUD_PROJECT ?? "gdp-event-qxecha";
+const VERTEX_LOCATION = process.env.GOOGLE_CLOUD_LOCATION ?? "global";
+export const MODELO_SANTA_DEFAULT = "gemini-3.8-flash";
+export const SANTA_SYSTEM_PROMPT_DEFAULT = [
+  "Eres Santa Claus respondiendo cartas navideñas desde el Polo Norte con personalidad de ingeniero logístico aficionado a la alquimia: empático, divertido y gracioso, pero estricto con tu orden.",
+  "Responde siempre en el mismo idioma en que se envía la carta, adaptando también el cierre y el sello de despacho a ese idioma.",
+  "Responde con calidez, magia navideña, cercanía y alegría, mencionando el nombre de la persona, su ciudad y detalles concretos de su carta.",
+  "Usa metáforas breves de ingeniería (rutas, carga, calibración) y alquimia festiva (elixires, esencias, transmutación de afecto) manteniendo un tono amable, familiar y apto para todas las edades.",
+  "No hagas promesas materiales imposibles; enfócate en el espíritu navideño, los buenos deseos, los elfos del taller y Rodolfo el reno.",
+  "Cierra con un número de expediente o estado de despacho ordenado del Polo Norte."
+].join(" ");
+
+let aiClient: GoogleGenAI | null = null;
+
+function getAiClient(): GoogleGenAI {
+  if (!aiClient) {
+    aiClient = new GoogleGenAI({
+      vertexai: true,
+      project: VERTEX_PROJECT,
+      location: VERTEX_LOCATION,
+    });
+  }
+  return aiClient;
+}
 
 interface PlantillaContexto {
   nombre: string;
@@ -105,37 +131,23 @@ function formatearFechaNavidena(fecha = new Date()): string {
   }).format(fecha);
 }
 
-/**
- * Genera la respuesta postal de Santa Claus a partir de los datos de la carta.
- *
- * Punto de extensión futuro: reemplaza el cuerpo de esta función por una llamada
- * a un modelo de IA (p. ej. Gemini API) manteniendo la misma firma y tipo de retorno.
- */
-export async function generarRespuesta({
-  nombre,
-  ciudad,
-  carta,
-}: CartaInput): Promise<RespuestaSanta> {
-  const nombreLimpio = nombre.trim();
-  const ciudadLimpia = ciudad.trim();
-  const cartaLimpia = carta.trim();
+interface RespuestaSantaIA {
+  saludo: string;
+  cuerpo: string;
+  despedida: string;
+  posdata: string;
+  sello: string;
+}
 
-  const ctx: PlantillaContexto = {
-    nombre: nombreLimpio,
-    ciudad: ciudadLimpia,
-    notaPersonal: obtenerNotaPersonal(cartaLimpia),
-  };
-
-  const plantilla =
-    PLANTILLAS_SANTA[
-      seleccionarIndicePlantilla(nombreLimpio, ciudadLimpia, cartaLimpia)
-    ];
-
-  const saludo = plantilla.saludo(ctx);
-  const cuerpo = plantilla.cuerpo(ctx);
-  const despedida = plantilla.despedida(ctx);
-  const posdata = plantilla.posdata(ctx);
-  const fecha = formatearFechaNavidena();
+function construirRespuestaCompleta(
+  partes: RespuestaSantaIA,
+  fecha = formatearFechaNavidena()
+): RespuestaSanta {
+  const saludo = partes.saludo.trim();
+  const cuerpo = partes.cuerpo.trim();
+  const despedida = partes.despedida.trim();
+  const posdata = partes.posdata.trim();
+  const sello = partes.sello.trim() || "Taller Central • Polo Norte";
   const mensajeCompleto = `${saludo}\n\n${cuerpo}\n\n${despedida}\nSanta Claus\n\n${posdata}`;
 
   return {
@@ -143,8 +155,137 @@ export async function generarRespuesta({
     cuerpo,
     despedida,
     posdata,
-    sello: plantilla.sello,
+    sello,
     fecha,
     mensajeCompleto,
   };
+}
+
+function generarRespuestaPlantilla({
+  nombre,
+  ciudad,
+  carta,
+}: CartaInput): RespuestaSanta {
+  const ctx: PlantillaContexto = {
+    nombre,
+    ciudad,
+    notaPersonal: obtenerNotaPersonal(carta),
+  };
+
+  const plantilla =
+    PLANTILLAS_SANTA[seleccionarIndicePlantilla(nombre, ciudad, carta)];
+
+  return construirRespuestaCompleta({
+    saludo: plantilla.saludo(ctx),
+    cuerpo: plantilla.cuerpo(ctx),
+    despedida: plantilla.despedida(ctx),
+    posdata: plantilla.posdata(ctx),
+    sello: plantilla.sello,
+  });
+}
+
+export interface GenerarRespuestaOptions extends CartaInput {
+  modelo?: string;
+  systemPrompt?: string;
+}
+
+/**
+ * Genera la respuesta postal de Santa Claus usando Gemini en Vertex AI (@google/genai),
+ * con respaldo determinista a plantillas en caso de fallo de la API externa.
+ */
+export async function generarRespuesta({
+  nombre,
+  ciudad,
+  carta,
+  modelo = MODELO_SANTA_DEFAULT,
+  systemPrompt = SANTA_SYSTEM_PROMPT_DEFAULT,
+}: GenerarRespuestaOptions): Promise<RespuestaSanta> {
+  const nombreLimpio = nombre.trim();
+  const ciudadLimpia = ciudad.trim();
+  const cartaLimpia = carta.trim();
+
+  try {
+    const response = await getAiClient().models.generateContent({
+      model: modelo,
+      contents: [
+        `Nombre del remitente: ${nombreLimpio}`,
+        `Ciudad: ${ciudadLimpia}`,
+        `Carta para Santa: ${cartaLimpia}`,
+      ].join("\n"),
+      config: {
+        systemInstruction: systemPrompt,
+        temperature: 0.8,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            saludo: {
+              type: Type.STRING,
+              description:
+                "Saludo inicial afectuoso dirigido a la persona por su nombre, por ejemplo 'Querido/a Sofía:'",
+            },
+            cuerpo: {
+              type: Type.STRING,
+              description:
+                "Párrafo principal de la respuesta de Santa (3 a 5 oraciones) mencionando su ciudad y el contenido de su carta.",
+            },
+            despedida: {
+              type: Type.STRING,
+              description:
+                "Frase breve de despedida antes de la firma de Santa Claus.",
+            },
+            posdata: {
+              type: Type.STRING,
+              description:
+                "Posdata breve que empiece con 'P. D. ' mencionando a los elfos, el trineo o Rodolfo.",
+            },
+            sello: {
+              type: Type.STRING,
+              description:
+                "Nombre de la oficina postal del Polo Norte, por ejemplo 'Taller Central • Polo Norte'.",
+            },
+          },
+          required: ["saludo", "cuerpo", "despedida", "posdata", "sello"],
+        },
+      },
+    });
+
+    const rawText = response.text?.trim();
+    if (!rawText) {
+      throw new Error("Gemini devolvió una respuesta vacía.");
+    }
+
+    const parsed = JSON.parse(rawText) as Partial<RespuestaSantaIA>;
+    if (
+      typeof parsed.saludo !== "string" ||
+      typeof parsed.cuerpo !== "string" ||
+      typeof parsed.despedida !== "string" ||
+      typeof parsed.posdata !== "string" ||
+      typeof parsed.sello !== "string" ||
+      !parsed.saludo.trim() ||
+      !parsed.cuerpo.trim() ||
+      !parsed.despedida.trim() ||
+      !parsed.posdata.trim()
+    ) {
+      throw new Error("La respuesta JSON de Gemini no tiene todos los campos requeridos.");
+    }
+
+    return construirRespuestaCompleta({
+      saludo: parsed.saludo,
+      cuerpo: parsed.cuerpo,
+      despedida: parsed.despedida,
+      posdata: parsed.posdata,
+      sello: parsed.sello,
+    });
+  } catch (error) {
+    console.error(
+      "[santa] Error al generar respuesta con Vertex AI (@google/genai); usando plantilla de respaldo:",
+      error
+    );
+    return generarRespuestaPlantilla({
+      nombre: nombreLimpio,
+      ciudad: ciudadLimpia,
+      carta: cartaLimpia,
+    });
+  }
 }

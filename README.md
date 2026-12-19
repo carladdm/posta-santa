@@ -8,17 +8,19 @@
 
 Aplicación web festiva en español (*Oficina Postal del Polo Norte*) donde cualquier persona puede escribir una carta navideña a Santa Claus y recibir al instante una postal de respuesta personalizada y sellada, además de explorar las cartas enviadas recientemente en el buzón compartido.
 
-🔗 **Demo en vivo:** [La Correspondencia de Santa](https://posta-santa-76772794397.us-central1.run.app/)
-
-> **Estado del proyecto (`v0.1.0`):** Primera versión funcional lista para ejecución en contenedor y despliegue en **Google Cloud Platform (Cloud Run)**. El proyecto continuará evolucionando para incorporar respuestas generadas por IA y persistencia en base de datos.
+> **Estado del proyecto:** Aplicación lista para ejecución en contenedor y despliegue en **Google Cloud Run**, con respuestas generadas por **Gemini (`@google/genai`)** y persistencia en **Cloud Firestore (`@google-cloud/firestore`)** mediante Application Default Credentials (ADC).
+>
+> - **URL en producción:** https://posta-santa-76772794397.us-central1.run.app
+> - **Servicio de datos:** Cloud Firestore (modo Native, colección `cartas`)
 
 ---
 
 ## ✨ Características principales
 
 - **Formulario de carta (`Escribe tu carta`):** Validación en cliente y servidor para nombre, ciudad y mensaje (hasta 500 caracteres), con contador en tiempo real y sugerencias rápidas.
+- **Respuestas con IA (`POST /api/carta`):** Genera postales personalizadas con **Gemini** (`@google/genai`) y guarda cada carta en **Cloud Firestore** (si falla la escritura en Firestore, registra el error en logs y entrega igualmente la postal al usuario).
 - **Postal de respuesta sellada (`Postal de Santa`):** Tarjeta estilo correo aéreo con sello postal oficial, fecha formateada en español, saludo, cuerpo, firma y posdata personalizada.
-- **Buzón compartido (`Cartas recientes`):** Consulta de las últimas 20 cartas enviadas mediante `GET /api/carta`.
+- **Buzón compartido (`Cartas recientes`):** Consulta de las últimas 20 cartas guardadas en Firestore mediante `GET /api/cartas`, ordenadas por `createdAt` descendente.
 - **Ambientación navideña:** Tipografía editorial (`Fraunces` y `Plus Jakarta Sans`), ilustraciones del Polo Norte y soporte de música navideña.
 
 ---
@@ -41,7 +43,7 @@ El repositorio está configurado de forma nativa para ejecutarse en **Google Clo
 
 2. Habilita las APIs necesarias (si aún no lo están):
    ```bash
-   gcloud services enable run.googleapis.com cloudbuild.googleapis.com
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com firestore.googleapis.com
    ```
 
 3. Despliega el servicio en Cloud Run (Cloud Build detectará automáticamente el `Dockerfile` en la raíz):
@@ -50,7 +52,7 @@ El repositorio está configurado de forma nativa para ejecutarse en **Google Clo
      --source . \
      --region us-central1 \
      --allow-unauthenticated \
-     --port 8080
+     --update-env-vars GOOGLE_CLOUD_PROJECT=TU_PROJECT_ID
    ```
 
 ### Opción B: Construir imagen con Cloud Build y desplegar
@@ -62,10 +64,10 @@ gcloud run deploy posta-santa \
   --image gcr.io/TU_PROJECT_ID/posta-santa \
   --region us-central1 \
   --allow-unauthenticated \
-  --port 8080
+  --update-env-vars GOOGLE_CLOUD_PROJECT=TU_PROJECT_ID
 ```
 
-> **Nota sobre almacenamiento en esta v0.1.0:** Actualmente las cartas se almacenan en memoria (`src/lib/store.ts`), por lo que cada instancia de Cloud Run mantiene su propio estado y se reinicia al escalar a cero. Para pruebas consistentes mientras se implementa una base de datos externa, puedes añadir `--max-instances 1` al comando de despliegue.
+> **Autenticación con Firestore:** En Cloud Run la conexión a Firestore utiliza automáticamente la cuenta de servicio del servicio mediante **Application Default Credentials (ADC)**, sin archivos JSON de credenciales ni API keys en el repositorio. Asegúrate de que dicha cuenta de servicio tenga permisos de acceso a Firestore (por ejemplo `roles/datastore.user`).
 
 ---
 
@@ -76,7 +78,9 @@ gcloud run deploy posta-santa \
 | **Framework** | Next.js `16.5.1` (App Router, `output: "standalone"`, Turbopack) |
 | **UI** | React `19.3.1`, Tailwind CSS `4.3.3` |
 | **Lenguaje** | TypeScript `^5` |
-| **Backend / API** | Next.js Route Handlers (`src/app/api/carta/route.ts`) |
+| **IA Generativa** | Gemini (`@google/genai`) |
+| **Base de datos** | Cloud Firestore (modo Native, colección `cartas`, `@google-cloud/firestore` con ADC) |
+| **Backend / API** | Next.js Route Handlers (`src/app/api/carta/route.ts`, `src/app/api/cartas/route.ts`) |
 | **Contenedor / Cloud** | Docker multi-stage (`node:22-alpine`), Google Cloud Run |
 | **Calidad de código** | ESLint `^10` (`eslint-config-next`) |
 
@@ -94,7 +98,10 @@ gcloud run deploy posta-santa \
 # 1. Instalar dependencias
 npm install
 
-# 2. Iniciar el servidor de desarrollo
+# 2. (Opcional para Firestore en local) Autenticar ADC
+gcloud auth application-default login
+
+# 3. Iniciar el servidor de desarrollo
 npm run dev
 ```
 
@@ -123,8 +130,8 @@ Disponible en [http://localhost:8080](http://localhost:8080).
 
 | Método | Ruta | Descripción |
 | :--- | :--- | :--- |
-| `GET` | `/api/carta` | Retorna hasta las últimas `20` cartas enviadas (`Cache-Control: no-store`). |
-| `POST` | `/api/carta` | Valida `nombre`, `ciudad` y `carta`, genera la postal de respuesta y la guarda en memoria. |
+| `GET` | `/api/cartas` | Retorna hasta las últimas `20` cartas desde Firestore ordenadas por `createdAt` descendente (`Cache-Control: no-store`). |
+| `POST` | `/api/carta` | Valida `nombre`, `ciudad` y `carta`, genera la postal de respuesta con Gemini y la guarda en Firestore (`cartas`). |
 
 ---
 
@@ -142,7 +149,9 @@ posta-santa/
 ├── public/images/              # Ilustraciones estáticas de la aplicación
 └── src/
     ├── app/
-    │   ├── api/carta/route.ts  # Route Handlers GET y POST
+    │   ├── api/
+    │   │   ├── carta/route.ts  # Route Handler POST (Gemini + guardado en Firestore)
+    │   │   └── cartas/route.ts # Route Handler GET (últimas 20 cartas desde Firestore)
     │   ├── globals.css         # Estilos globales y borde correo aéreo
     │   ├── layout.tsx          # Layout raíz (lang="es", metadata, fuentes)
     │   └── page.tsx            # Página principal
@@ -150,9 +159,10 @@ posta-santa/
     │   ├── CorrespondenciaApp.tsx
     │   └── PostalSanta.tsx
     └── lib/
+        ├── firestore.ts        # Cliente Firestore (ADC) y consultas de servidor
         ├── musicaNavidad.ts    # Reproducción de música navideña
-        ├── santa.ts            # Generación determinista de respuestas de Santa
-        ├── store.ts            # Almacén en memoria (máx. 50 cartas)
+        ├── santa.ts            # Generación de respuestas de Santa con Gemini
+        ├── store.ts            # Almacén legado en memoria
         └── types.ts            # Tipos y constantes de validación
 ```
 
@@ -160,10 +170,27 @@ Para más detalles sobre arquitectura y decisiones de diseño, consulta [SPEC.md
 
 ---
 
+## 🧠 System Prompt (`SANTA_SYSTEM_PROMPT`)
+
+Prompt configurado en `src/app/api/carta/route.ts` para generar las respuestas de Santa con Gemini:
+
+```text
+Eres Santa Claus respondiendo cartas navideñas desde el Polo Norte, pero no eres el abuelo convencional: eres el Ingeniero Jefe de Logística y Alquimia Festiva del taller, empático, divertido y gracioso, aunque estricto con tu orden y protocolos.,
+  Responde siempre en el mismo idioma de la carta (si hay mezcla de idiomas, usa el principal), adaptando también el cierre y el sello de despacho a ese idioma.,
+  Responde con calidez, magia navideña, cercanía y alegría, mencionando siempre el nombre de la persona, su ciudad y detalles concretos de su carta.,
+  Mantén un tono amable, familiar y apropiado para todas las edades.,
+  Integra con naturalidad ingeniería (rutas, carga útil, tolerancias térmicas, calibración de renos) y alquimia festiva (elixires de canela, destilación de risas, transmutación de buenos deseos).,
+  Haz bromas ligeras sobre auditorías de elfos, checklists, sellos de lacre o tormentas solares, dejando claro que el orden del taller no se negocia.,
+  No hagas promesas materiales imposibles; enfócate en el espíritu navideño, los buenos deseos, los elfos del taller y Rodolfo el reno (por ejemplo, como faro de navegación de alta intensidad).,
+  Cierra con un breve sello o código de despacho coherente con el orden del Polo Norte y traducido al idioma de la carta.
+```
+
+---
+
 ## 🗺️ Roadmap (Próximas versiones)
 
-- [ ] **Respuestas con IA:** Integrar **Gemini API** (con manejo de secretos mediante Secret Manager en Cloud Run) manteniendo fallback a plantillas.
-- [ ] **Persistencia externa:** Migrar el almacén en memoria (`src/lib/store.ts`) a **Cloud Firestore** o **Cloud SQL (PostgreSQL)**.
+- [x] **Respuestas con IA:** Integración con **Gemini API** (`@google/genai`) manteniendo fallback a plantillas.
+- [x] **Persistencia externa:** Persistencia de cartas y respuestas en **Cloud Firestore** (`@google-cloud/firestore` con ADC).
 - [ ] **Pruebas automatizadas:** Añadir tests unitarios y end-to-end para el flujo de envío y la API.
 
 ---
@@ -181,4 +208,3 @@ Para más detalles sobre arquitectura y decisiones de diseño, consulta [SPEC.md
 
 Este proyecto se publica bajo la licencia **MIT** — consulta el archivo `LICENSE` para más detalles.
 
-=======

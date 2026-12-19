@@ -39,8 +39,10 @@ yarn-error.log*
 *.key
 *.p12
 *.pfx
-*service-account*.json
-*credentials*.json
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
 
 # OS / IDE
 Thumbs.db
