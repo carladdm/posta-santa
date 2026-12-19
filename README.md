@@ -13,6 +13,20 @@ Aplicación web festiva con interfaz en español (*Oficina Postal del Polo Norte
 > - **URL en producción:** https://posta-santa-76772794397.us-central1.run.app
 > - **Disponibilidad de la demo:** Activa hasta el **21/12/26** por disponibilidad de créditos en Google Cloud Platform.
 > - **Servicio de datos:** Cloud Firestore (modo Native, colección `cartas`)
+>
+> ## 🎬 Demo en acción
+> Aquí puedes ver el recorrido completo:
+> 
+
+https://github.com/user-attachments/assets/2706b843-c737-43eb-b71e-eb27bce8d677
+
+
+
+
+
+
+
+
 
 ---
 
