@@ -6,7 +6,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript)
 ![Google Cloud Run](https://img.shields.io/badge/Google_Cloud-Cloud_Run-4285F4?logo=google-cloud)
 
-Aplicación web festiva en español (*Oficina Postal del Polo Norte*) donde cualquier persona puede escribir una carta navideña a Santa Claus y recibir al instante una postal de respuesta personalizada y sellada, además de explorar las cartas enviadas recientemente en el buzón compartido.
+Aplicación web festiva con interfaz en español (*Oficina Postal del Polo Norte*) donde cualquier persona puede escribir una carta navideña a Santa Claus en el idioma que prefiera y recibir al instante una postal de respuesta personalizada y sellada en ese mismo idioma (o en el idioma principal si mezcla varios), además de explorar las cartas enviadas recientemente en el buzón compartido.
 
 > **Estado del proyecto:** Aplicación lista para ejecución en contenedor y despliegue en **Google Cloud Run**, con respuestas generadas por **Gemini (`gemini-3.8-flash`) vía Vertex AI (`@google/genai`)** y persistencia en **Cloud Firestore (`@google-cloud/firestore`)** mediante Application Default Credentials (ADC).
 >
@@ -20,7 +20,7 @@ Aplicación web festiva en español (*Oficina Postal del Polo Norte*) donde cual
 
 - **Formulario de carta (`Escribe tu carta`):** Validación en cliente y servidor para nombre, ciudad y mensaje (hasta 500 caracteres), con contador en tiempo real y sugerencias rápidas.
 - **Respuestas con IA (`POST /api/carta`):** Genera postales personalizadas con **Gemini (`gemini-3.8-flash`)** vía Vertex AI (`@google/genai`) y guarda cada carta en **Cloud Firestore** (si falla la escritura en Firestore, registra el error en logs y entrega igualmente la postal al usuario).
-- **Postal de respuesta sellada (`Postal de Santa`):** Tarjeta estilo correo aéreo con sello postal oficial, fecha formateada en español, saludo, cuerpo, firma y posdata personalizada.
+- **Postal de respuesta sellada (`Postal de Santa`):** Tarjeta estilo correo aéreo con sello postal oficial, fecha formateada en español, saludo, cuerpo, firma y posdata personalizada en el idioma en que se escribió la carta (o en el idioma principal si combina varios).
 - **Buzón compartido (`Cartas recientes`):** Consulta de las últimas 20 cartas guardadas en Firestore mediante `GET /api/cartas`, ordenadas por `createdAt` descendente.
 - **Ambientación navideña:** Tipografía editorial (`Fraunces` y `Plus Jakarta Sans`), ilustraciones del Polo Norte y soporte de música navideña.
 
