@@ -1,36 +1,210 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🎅 La Correspondencia de Santa (`posta-santa`)
 
-## Getting Started
+![Version](https://img.shields.io/badge/version-0.1.0-B2242C)
+![Next.js](https://img.shields.io/badge/Next.js-16.5.1-000000?logo=next.js)
+![React](https://img.shields.io/badge/React-19.3.1-149ECA?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript)
+![Google Cloud Run](https://img.shields.io/badge/Google_Cloud-Cloud_Run-4285F4?logo=google-cloud)
 
-First, run the development server:
+Aplicación web festiva en español (*Oficina Postal del Polo Norte*) donde cualquier persona puede escribir una carta navideña a Santa Claus y recibir al instante una postal de respuesta personalizada y sellada, además de explorar las cartas enviadas recientemente en el buzón compartido.
+
+> **Estado del proyecto:** Aplicación lista para ejecución en contenedor y despliegue en **Google Cloud Run**, con respuestas generadas por **Gemini (`@google/genai`)** y persistencia en **Cloud Firestore (`@google-cloud/firestore`)** mediante Application Default Credentials (ADC).
+>
+> - **URL en producción:** https://posta-santa-76772794397.us-central1.run.app
+> - **Servicio de datos:** Cloud Firestore (modo Native, colección `cartas`)
+
+---
+
+## ✨ Características principales
+
+- **Formulario de carta (`Escribe tu carta`):** Validación en cliente y servidor para nombre, ciudad y mensaje (hasta 500 caracteres), con contador en tiempo real y sugerencias rápidas.
+- **Respuestas con IA (`POST /api/carta`):** Genera postales personalizadas con **Gemini** (`@google/genai`) y guarda cada carta en **Cloud Firestore** (si falla la escritura en Firestore, registra el error en logs y entrega igualmente la postal al usuario).
+- **Postal de respuesta sellada (`Postal de Santa`):** Tarjeta estilo correo aéreo con sello postal oficial, fecha formateada en español, saludo, cuerpo, firma y posdata personalizada.
+- **Buzón compartido (`Cartas recientes`):** Consulta de las últimas 20 cartas guardadas en Firestore mediante `GET /api/cartas`, ordenadas por `createdAt` descendente.
+- **Ambientación navideña:** Tipografía editorial (`Fraunces` y `Plus Jakarta Sans`), ilustraciones del Polo Norte y soporte de música navideña.
+
+---
+
+## ☁️ Despliegue en Google Cloud Platform (Cloud Run)
+
+El repositorio está configurado de forma nativa para ejecutarse en **Google Cloud Run** como contenedor ligero y sin estado:
+
+- `next.config.ts` habilita `output: "standalone"` para empaquetar únicamente las dependencias mínimas de producción.
+- `Dockerfile` utiliza una construcción **multi-stage** sobre `node:22-alpine` (`deps` → `builder` → `runner`), ejecutando `node server.js` con el usuario sin privilegios `nextjs` en `0.0.0.0:8080`.
+- `.gcloudignore` excluye `node_modules`, `.next`, `.git`, archivos `.env*` y artefactos locales al subir código fuente con `gcloud`.
+
+### Opción A: Despliegue directo desde el código fuente
+
+1. Inicia sesión y selecciona tu proyecto de GCP:
+   ```bash
+   gcloud auth login
+   gcloud config set project TU_PROJECT_ID
+   ```
+
+2. Habilita las APIs necesarias (si aún no lo están):
+   ```bash
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com firestore.googleapis.com
+   ```
+
+3. Despliega el servicio en Cloud Run (Cloud Build detectará automáticamente el `Dockerfile` en la raíz):
+   ```bash
+   gcloud run deploy posta-santa \
+     --source . \
+     --region us-central1 \
+     --allow-unauthenticated \
+     --update-env-vars GOOGLE_CLOUD_PROJECT=TU_PROJECT_ID
+   ```
+
+### Opción B: Construir imagen con Cloud Build y desplegar
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+gcloud builds submit --tag gcr.io/TU_PROJECT_ID/posta-santa
+
+gcloud run deploy posta-santa \
+  --image gcr.io/TU_PROJECT_ID/posta-santa \
+  --region us-central1 \
+  --allow-unauthenticated \
+  --update-env-vars GOOGLE_CLOUD_PROJECT=TU_PROJECT_ID
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+> **Autenticación con Firestore:** En Cloud Run la conexión a Firestore utiliza automáticamente la cuenta de servicio del servicio mediante **Application Default Credentials (ADC)**, sin archivos JSON de credenciales ni API keys en el repositorio. Asegúrate de que dicha cuenta de servicio tenga permisos de acceso a Firestore (por ejemplo `roles/datastore.user`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 🛠️ Stack tecnológico
 
-## Learn More
+| Capa | Tecnología |
+| :--- | :--- |
+| **Framework** | Next.js `16.5.1` (App Router, `output: "standalone"`, Turbopack) |
+| **UI** | React `19.3.1`, Tailwind CSS `4.3.3` |
+| **Lenguaje** | TypeScript `^5` |
+| **IA Generativa** | Gemini (`@google/genai`) |
+| **Base de datos** | Cloud Firestore (modo Native, colección `cartas`, `@google-cloud/firestore` con ADC) |
+| **Backend / API** | Next.js Route Handlers (`src/app/api/carta/route.ts`, `src/app/api/cartas/route.ts`) |
+| **Contenedor / Cloud** | Docker multi-stage (`node:22-alpine`), Google Cloud Run |
+| **Calidad de código** | ESLint `^10` (`eslint-config-next`) |
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 💻 Desarrollo local
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Requisitos previos
+- **Node.js** `20+` (recomendado **v22 LTS**, alineado con el `Dockerfile`).
+- **npm** (incluido con Node.js).
 
-## Deploy on Vercel
+### Instalación y ejecución
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+# 1. Instalar dependencias
+npm install
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# 2. (Opcional para Firestore en local) Autenticar ADC
+gcloud auth application-default login
+
+# 3. Iniciar el servidor de desarrollo
+npm run dev
+```
+
+Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
+
+### Otros scripts disponibles
+
+```bash
+npm run build   # Compilar para producción (genera .next/standalone)
+npm run start   # Ejecutar la build de producción localmente
+npm run lint    # Ejecutar ESLint
+```
+
+### Probar el contenedor Docker localmente
+
+```bash
+docker build -t posta-santa .
+docker run -p 8080:8080 posta-santa
+```
+
+Disponible en [http://localhost:8080](http://localhost:8080).
+
+---
+
+## 📡 API Endpoints
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/api/cartas` | Retorna hasta las últimas `20` cartas desde Firestore ordenadas por `createdAt` descendente (`Cache-Control: no-store`). |
+| `POST` | `/api/carta` | Valida `nombre`, `ciudad` y `carta`, genera la postal de respuesta con Gemini y la guarda en Firestore (`cartas`). |
+
+---
+
+## 📁 Estructura del proyecto
+
+```text
+posta-santa/
+├── .dockerignore               # Exclusiones para el contexto de build Docker
+├── .gcloudignore               # Exclusiones al desplegar con gcloud
+├── .gitignore                  # Exclusiones de Git (incluye .env* y credenciales)
+├── Dockerfile                  # Imagen multi-stage lista para Cloud Run (puerto 8080)
+├── SPEC.md                     # Especificación técnica y funcional detallada
+├── next.config.ts              # Configuración standalone, cacheComponents y Turbopack
+├── package.json                # Dependencias y scripts
+├── public/images/              # Ilustraciones estáticas de la aplicación
+└── src/
+    ├── app/
+    │   ├── api/
+    │   │   ├── carta/route.ts  # Route Handler POST (Gemini + guardado en Firestore)
+    │   │   └── cartas/route.ts # Route Handler GET (últimas 20 cartas desde Firestore)
+    │   ├── globals.css         # Estilos globales y borde correo aéreo
+    │   ├── layout.tsx          # Layout raíz (lang="es", metadata, fuentes)
+    │   └── page.tsx            # Página principal
+    ├── components/
+    │   ├── CorrespondenciaApp.tsx
+    │   └── PostalSanta.tsx
+    └── lib/
+        ├── firestore.ts        # Cliente Firestore (ADC) y consultas de servidor
+        ├── musicaNavidad.ts    # Reproducción de música navideña
+        ├── santa.ts            # Generación de respuestas de Santa con Gemini
+        ├── store.ts            # Almacén legado en memoria
+        └── types.ts            # Tipos y constantes de validación
+```
+
+Para más detalles sobre arquitectura y decisiones de diseño, consulta [SPEC.md](./SPEC.md).
+
+---
+
+## 🧠 System Prompt (`SANTA_SYSTEM_PROMPT`)
+
+Prompt configurado en `src/app/api/carta/route.ts` para generar las respuestas de Santa con Gemini:
+
+```text
+Eres Santa Claus respondiendo cartas navideñas desde el Polo Norte, pero no eres el abuelo convencional: eres el Ingeniero Jefe de Logística y Alquimia Festiva del taller, empático, divertido y gracioso, aunque estricto con tu orden y protocolos.,
+  Responde siempre en el mismo idioma de la carta (si hay mezcla de idiomas, usa el principal), adaptando también el cierre y el sello de despacho a ese idioma.,
+  Responde con calidez, magia navideña, cercanía y alegría, mencionando siempre el nombre de la persona, su ciudad y detalles concretos de su carta.,
+  Mantén un tono amable, familiar y apropiado para todas las edades.,
+  Integra con naturalidad ingeniería (rutas, carga útil, tolerancias térmicas, calibración de renos) y alquimia festiva (elixires de canela, destilación de risas, transmutación de buenos deseos).,
+  Haz bromas ligeras sobre auditorías de elfos, checklists, sellos de lacre o tormentas solares, dejando claro que el orden del taller no se negocia.,
+  No hagas promesas materiales imposibles; enfócate en el espíritu navideño, los buenos deseos, los elfos del taller y Rodolfo el reno (por ejemplo, como faro de navegación de alta intensidad).,
+  Cierra con un breve sello o código de despacho coherente con el orden del Polo Norte y traducido al idioma de la carta.
+```
+
+---
+
+## 🗺️ Roadmap (Próximas versiones)
+
+- [x] **Respuestas con IA:** Integración con **Gemini API** (`@google/genai`) manteniendo fallback a plantillas.
+- [x] **Persistencia externa:** Persistencia de cartas y respuestas en **Cloud Firestore** (`@google-cloud/firestore` con ADC).
+- [ ] **Pruebas automatizadas:** Añadir tests unitarios y end-to-end para el flujo de envío y la API.
+
+---
+
+## 🧩 Contexto y créditos
+
+- **Versión:** `0.1.0` (primera versión pública; el proyecto seguirá evolucionando).
+- **Origen del proyecto:** Inspirado en un reto propuesto en "12 días Gemini", con decisiones de diseño, arquitectura, experiencia visual e implementación desarrolladas de forma independiente.
+- **Entorno de desarrollo:** Construido con **Google Antigravity** y Next.js App Router.
+- **Especificación técnica:** Documentada en [SPEC.md](./SPEC.md).
+
+---
+
+## 📄 Licencia
+
+Este proyecto se publica bajo la licencia **MIT** — consulta el archivo `LICENSE` para más detalles.
+
