@@ -202,6 +202,13 @@ Eres Santa Claus respondiendo cartas navideñas desde el Polo Norte, pero no ere
 
 ---
 
+## ⚖️ Design & Trade-offs
+
+- **Vertex AI + fallback determinista frente a depender 100 % del LLM:** Las llamadas a un modelo generativo (`gemini-3.8-flash`) aportan respuestas personalizadas y multilingües, pero pueden fallar por latencia, cuotas o indisponibilidad temporal. Mantener un fallback determinista en `src/lib/santa.ts` asegura que el usuario siempre reciba una postal coherente y sin errores visibles. El *trade-off* es que, cuando actúa el fallback, la respuesta pierde la personalización avanzada y la adaptación libre del LLM a cambio de mayor disponibilidad.
+- **Cloud Firestore + ADC frente a estado en memoria:** En Cloud Run, el estado en memoria vive por instancia y se pierde al escalar a cero o reiniciarse, además de no compartirse entre réplicas. Persistir las cartas en **Cloud Firestore** (`cartas`) resuelve el escalado a cero y mantiene el buzón compartido consistente entre instancias; usar **Application Default Credentials (ADC)** evita gestionar API keys o archivos JSON de credenciales en el repositorio. A cambio, se añade dependencia de permisos IAM (`roles/datastore.user`) y una latencia mínima de lectura/escritura (si falla la escritura en `POST /api/carta`, se registra en logs y se entrega igualmente la postal).
+
+---
+
 ## 🗺️ Roadmap (Próximas versiones)
 
 - [x] **Respuestas con IA:** Integración con **Gemini (`gemini-3.8-flash`)** vía Vertex AI (`@google/genai` `^3.12.0`) manteniendo fallback a plantillas.
