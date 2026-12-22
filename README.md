@@ -11,7 +11,7 @@ Aplicación web festiva con interfaz en español (*Oficina Postal del Polo Norte
 > **Estado del proyecto:** Aplicación lista para ejecución en contenedor y despliegue en **Google Cloud Run**, con respuestas generadas por **Gemini (`gemini-3.8-flash`) vía Vertex AI (`@google/genai`)** y persistencia en **Cloud Firestore (`@google-cloud/firestore`)** mediante Application Default Credentials (ADC).
 >
 > - **URL en producción:** https://posta-santa-76772794397.us-central1.run.app
-> - **Disponibilidad de la demo:** Activa hasta el **21/12/26** por disponibilidad de créditos en Google Cloud Platform.
+> - **Vigencia de la demo:** Los créditos de Google Cloud Platform cerraron el **21/12/26**; el video embebido y el código de este repositorio son la referencia principal.
 > - **Servicio de datos:** Cloud Firestore (modo Native, colección `cartas`)
 >
 > ## 🎬 Demo en acción
@@ -37,6 +37,43 @@ https://github.com/user-attachments/assets/2706b843-c737-43eb-b71e-eb27bce8d677
 - **Postal de respuesta sellada (`Postal de Santa`):** Tarjeta estilo correo aéreo con sello postal oficial, fecha formateada en español, saludo, cuerpo, firma y posdata personalizada en el idioma en que se escribió la carta (o en el idioma principal si combina varios).
 - **Buzón compartido (`Cartas recientes`):** Consulta de las últimas 20 cartas guardadas en Firestore mediante `GET /api/cartas`, ordenadas por `createdAt` descendente.
 - **Ambientación navideña:** Tipografía editorial (`Fraunces` y `Plus Jakarta Sans`), ilustraciones del Polo Norte y soporte de música navideña.
+
+---
+
+## 🏗️ Arquitectura
+
+```mermaid
+flowchart LR
+    subgraph Cliente["Cliente / UI (Next.js 16 + TS)"]
+        UI["Formulario de carta y buzón reciente (no-store en lecturas)"]
+    end
+
+    subgraph Backend["Route Handlers / Backend"]
+        POST["POST /api/carta"]
+        GET["GET /api/cartas"]
+        VAL["Validación de contrato (createdAt, CartaReciente)"]
+    end
+
+    subgraph Gen["Generación"]
+        LLM["Vertex AI / Gemini (respuesta multilingüe)"]
+        FB["Fallback determinista (timeout / error)"]
+    end
+
+    subgraph GCP["Google Cloud (Cloud Run + ADC)"]
+        FS[("Cloud Firestore · colección cartas")]
+    end
+
+    UI --> POST
+    POST --> VAL
+    VAL --> LLM
+    LLM -->|"Timeout / Error"| FB
+    LLM -->|"OK"| FS
+    FB --> FS
+    UI --> GET
+    GET --> FS
+    FS -->|"no-store"| GET
+    GET --> UI
+```
 
 ---
 
@@ -113,10 +150,13 @@ gcloud run deploy posta-santa \
 # 1. Instalar dependencias
 npm install
 
-# 2. (Opcional para Firestore en local) Autenticar ADC
+# 2. Copiar variables de entorno de ejemplo y ajustar TU_PROJECT_ID
+cp .env.example .env.local
+
+# 3. (Opcional para Firestore/Vertex AI en local) Autenticar ADC
 gcloud auth application-default login
 
-# 3. Iniciar el servidor de desarrollo
+# 4. Iniciar el servidor de desarrollo
 npm run dev
 ```
 
@@ -206,6 +246,14 @@ Eres Santa Claus respondiendo cartas navideñas desde el Polo Norte, pero no ere
 
 - **Vertex AI + fallback determinista frente a depender 100 % del LLM:** Las llamadas a un modelo generativo (`gemini-3.8-flash`) aportan respuestas personalizadas y multilingües, pero pueden fallar por latencia, cuotas o indisponibilidad temporal. Mantener un fallback determinista en `src/lib/santa.ts` asegura que el usuario siempre reciba una postal coherente y sin errores visibles. El *trade-off* es que, cuando actúa el fallback, la respuesta pierde la personalización avanzada y la adaptación libre del LLM a cambio de mayor disponibilidad.
 - **Cloud Firestore + ADC frente a estado en memoria:** En Cloud Run, el estado en memoria vive por instancia y se pierde al escalar a cero o reiniciarse, además de no compartirse entre réplicas. Persistir las cartas en **Cloud Firestore** (`cartas`) resuelve el escalado a cero y mantiene el buzón compartido consistente entre instancias; usar **Application Default Credentials (ADC)** evita gestionar API keys o archivos JSON de credenciales en el repositorio. A cambio, se añade dependencia de permisos IAM (`roles/datastore.user`) y una latencia mínima de lectura/escritura (si falla la escritura en `POST /api/carta`, se registra en logs y se entrega igualmente la postal).
+
+---
+
+## 🛡️ Next Steps / Production Hardening
+
+- **Evals de calidad y tono:** Suite automatizada de evaluación (en español y otros idiomas) para verificar calidez, adherencia al personaje, respeto de límites y activación correcta del fallback determinista.
+- **Telemetría de latencia y coste por token:** Métricas estructuradas (latencia de Vertex AI, tasa de fallback, tokens de entrada/salida y coste estimado por solicitud) exportadas a Cloud Monitoring / OpenTelemetry.
+- **Moderación y PII:** Filtros de entrada/salida antes de persistir en el buzón público (`cartas`), sanitización de datos personales y políticas de retención/borrado.
 
 ---
 
