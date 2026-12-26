@@ -47,7 +47,7 @@ export async function guardarCartaFirestore({
   return docRef.id;
 }
 
-function normalizarTimestamp(valor: unknown): string {
+export function normalizarTimestamp(valor: unknown): string {
   if (valor instanceof Timestamp) {
     return valor.toDate().toISOString();
   }

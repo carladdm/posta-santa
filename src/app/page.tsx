@@ -99,7 +99,7 @@ export default function Home() {
         </main>
 
         <footer className="mx-auto max-w-6xl px-4 pb-8 text-center text-xs font-medium text-[#5c463e] sm:px-6 lg:px-8">
-          Servicio Postal del Polo Norte • Ruta de Nochebuena bajo la Aurora Boreal
+          ©2026 Servicio Postal del Polo Norte by Carla Di Monno • Ruta de Nochebuena bajo la Aurora Boreal
         </footer>
       </div>
     </div>

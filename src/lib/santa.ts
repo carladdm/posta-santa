@@ -161,7 +161,7 @@ function construirRespuestaCompleta(
   };
 }
 
-function generarRespuestaPlantilla({
+export function generarRespuestaPlantilla({
   nombre,
   ciudad,
   carta,
